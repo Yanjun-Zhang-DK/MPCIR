@@ -2,8 +2,8 @@
 set(0,'DefaultFigureColormap',jet);
 
 clc;
-load('D:\Dr\four\208\test\DTV\50views\1017\1017_50views_object_DTV.mat');
-load('D:\Dr\four\208\test\HDTV\50views\1017\1017_50views_object_HDTV.mat');
+load(''); % load object_DTV
+load('');% load object_HDTV
 
 
 n_proj = 208; 
@@ -21,12 +21,6 @@ t_factor=0.45;
 
 [GX,GY,GZ] = GetAngleVector(n_polar,n_polar);
 
-% load('sparse_symmetric-arc-1-plus-3.mat');
-% GX = GX(idx(1:n_proj)); 
-% GY = GY(idx(1:n_proj));
-% GZ = GZ(idx(1:n_proj));
-
-
 %Parameters
 LA = compute_tau_3D_fun_POCS_MSPS(N,GX,GY,GZ); 
 [L1,L2,L3,L] = compute_L_for_D_3D_fun(N); 
@@ -35,7 +29,7 @@ v_y = LA/L2;
 v_z = LA/L3;
 v = LA/L;
 
-c=0.5; % 0.075 0.5 1.5
+c=0.5; 
 
 lamda = 0.000001; % you may let it to be 0.1, 1 and 10，
 factor = 2.5;  % 
@@ -49,27 +43,17 @@ projection_HDTV= FP_3D_GPU(object_HDTV,GX,GY,GZ);
 
 projection_DTV=FP_3D_GPU(object_DTV,GX,GY,GZ);
 
-% load('D:\Dr\four\208\test\projection\915_projection_64_208.mat');  
-% 
-% projection=denoise_proj(my_projection,bandwidth); % denoise the projecitons
-% 
-% projection=projection(:,idx(1:n_proj)); % projection=projection(:,idx(1:n_proj));
-% 
-% projection=imresize(projection,[N,n_proj]); % projection=imresize(projection,[N,n_proj]); projection interpolation to let the number of projection-bin be N. 
-% 
-% projection=projection*((N/(len_proj))^2);  % normalize the projection values.
-
 
 % set up the model parameter
 
-load('D:\Dr\four\208\test\object_truth\1017_reference.mat'); 
+load('D:\Dr\four\208\test\object_truth\915_reference.mat');  %load mat_recFXD
 
 object_truth = mat_recFXD;
-% win_1=[0 0.00085];
+
 projection= FP_3D_GPU(object_truth,GX,GY,GZ);
 
 tau=1/(n_proj+6*v);
-delta = 1/N/N; % delta = 1/(factor*L);
+delta = 1/N/N; 
 delta1 = 1/2/v_x; %
 delta2 = 1/2/v_y; %
 delta3 = 1/2/v_z; % 
@@ -93,7 +77,7 @@ TV_truth=qiao_TV_3D(permute(flip(object_truth, 2), [3,2,1]));
 TV_truth=sum(sum(sum(abs(TV_truth))));
 t=t_factor*TV_truth;
 
-load('D:\Dr\pycharm\NerSP\src\model\EWT_500\The_fourth_paper\Wavelet-INR\50views\third\1017\denoised_volume.mat') % object_DL
+load('') % object_DL
 
 %Initial value
 p=zeros(N,n_proj);
@@ -107,13 +91,12 @@ object0=q1;
 t1 = q1;
 
 w = 20; 
-beta = 0.47;  
+beta = 0.5;  
 k = beta * norm(object_DL(:)); 
 
 one_object=ones(N,N,N);
-u1 = LA / norm(one_object(:)); 
 
-% prepare the iteration observation variable
+% 
 error=0;
 data_error=error;
 TV_x=error;
@@ -125,59 +108,39 @@ figure;
 tic;
 for ii=1:n_iter
         
-       % p=(p+delta*(FP_3D_GPU(object0,GX,GY,GZ)-projection))/(1+delta/lamda);
+       
        p=(p+delta*(FP_3D_GPU(object0,GX,GY,GZ)-(c*projection_DTV + (1-c)*projection_HDTV)))/(1+delta/lamda);  %
        
-       a1=q1+0.5*D1f_3D(object0);% a1=q1+0.5*D1f_3D(object0);a1=q1+0.5*D1;
-       m=abs(a1)*2*v_x; % m=abs(a1)/delta2;
-       s=ProjectOntoL1Ball(m,v_x*tx);   %  s=ProjectOntoL1Ball(m,v*tx);
+       a1=q1+0.5*D1f_3D(object0);
+       m=abs(a1)*2*v_x; 
+       s=ProjectOntoL1Ball(m,v_x*tx);   
        q1(m~=0)=a1(m~=0).*(one_object(m~=0)-delta1*s(m~=0)./((m(m~=0)*delta1)));
 
-       a2=q2+0.5*D2f_3D(object0);% a2=q2+0.5*D2f_3D(object0);a2=q2+0.5*D2;
+       a2=q2+0.5*D2f_3D(object0);
        m=abs(a2)*2*v_y;  
        s=ProjectOntoL1Ball(m,v_y*ty);   
        q2(m~=0)=a2(m~=0).*(one_object(m~=0)-delta2*s(m~=0)./((m(m~=0)*delta2)));
     
-       a3=q3+0.5*D3f_3D(object0); % a=q+delta*q   q=vDu  a3=q3+0.5*D3f_3D(object0);a3=q3+0.5*D3;
+       a3=q3+0.5*D3f_3D(object0); 
        m=abs(a3)*2*v_z; 
-       s=ProjectOntoL1Ball(m,v_z*tz); % 
+       s=ProjectOntoL1Ball(m,v_z*tz); 
        q3(m~=0)=a3(m~=0).*(one_object(m~=0)-delta3*s(m~=0)./((m(m~=0)*delta3)));
 
        a4=q4+w*delta4*(object0-object_DL);
        q4=max(norm(reshape(a4,[],1),2)-w*delta4*k,0)*a4./norm(reshape(a4,[],1),2); 
 
-       % a4 = q4 + delta4 * w * (object_DL-object0);
-       % m=abs(a4)*2*v; 
-       % s=ProjectOntoL1Ball(m,w*k);  
-       % q4(m~=0)=a4(m~=0).*(one_object(m~=0)-delta4*s(m~=0)./((m(m~=0)*delta4)));
-       
-       % a4 = q4 + delta4 * w * (object_DL - object0);
-       % norm_a4 = norm(a4(:));
-       % if norm_a4 > w * k
-       %     q4 = a4 * (w * k) / norm_a4;  
-       % else
-       %     q4 = a4;
-       % end
-
-       t1 = min((t1 + delta_all*u1*object0),0);%Step9
-       object1=object-tau*BP_3D_GPU_full(p,GX,GY,GZ) - tau*v_x*D1Tf_3D(q1)- tau*v_y*D2Tf_3D(q2) - tau*v_z*D3Tf_3D(q3)- tau*w*q4 -tau*u1*t1; 
-       %object1=object-tau*BP_3D_GPU_full(p,GX,GY,GZ) - tau*v_x*D1Tf_3D(q1)- tau*v_y*D2Tf_3D(q2) - tau*v_z*D3Tf_3D(q3)-tau*u1*t1; 
-       %object1 = object1 + tau * 0.1 * (object_DL - object); 
+       object1=object-tau*BP_3D_GPU_full(p,GX,GY,GZ) - tau*v_x*D1Tf_3D(q1)- tau*v_y*D2Tf_3D(q2) - tau*v_z*D3Tf_3D(q3)- tau*w*q4; 
+        
  
-   object_step=object1-object;
-   object=object1; % object 
-   object0=object+object_step;% TVcDM 
+  object_step=object1-object;
+  object=object1; % object 
+  object0=object+object_step;
    
-   %Check-----------------------
-  
-   % data_error(ii)=norm(b(:))/sqrt(N*n_proj); % RMSE of data  % data_error(ii)=norm(b(:))/sqrt(N*n_proj);
+  TV_x(ii)=sum(sum(sum(abs(D1f_3D(object))))); % TV at x direction.
 
-    TV_x(ii)=sum(sum(sum(abs(D1f_3D(object))))); % TV at x direction.
-
-%
   b=FP_3D_GPU(object,GX,GY,GZ)-projection;
   NDE(ii) = norm(b(:))/norm(projection(:));
-  data_error(ii)=norm(b(:))/sqrt(N*n_proj); % RMSE of data
+  data_error(ii)=norm(b(:))/sqrt(N*n_proj); 
   
   object_old=object;
 
@@ -191,9 +154,6 @@ for ii=1:n_iter
 
    subplot(2,4,1)
    imagesc(flip(squeeze(object_truth(:,N/2,:)),1));
-   % caxis(win_1);          
-   % colorbar;              
-
 
    subplot(2,4,2)
    imagesc(flip(squeeze(object(:,N/2,:)),1));
@@ -246,14 +206,6 @@ for ii=1:n_iter
 end
 
 toc;
-
-NDE1= NDE(1,n_iter);
-nRMSE1=nRMSE(1,n_iter);
-PCC1=PCC(1,n_iter);
-
-fprintf('the value of nRMSE is%8.6f\n',nRMSE1);
-fprintf('the value of PCC is%8.6f\n',PCC1);
-fprintf('the value of NDE is%8.6f\n',NDE1);
 
 save (['w_',num2str(w),'_beta_',num2str(beta),'_N_',num2str(N),'_n_proj_',num2str(n_proj),'_ii_',num2str(ii),'_lamda_',num2str(lamda),'_factor_',num2str(factor),'_tx_factor_',num2str(tx_factor),'_ty_factor_',num2str(ty_factor),'_tz_factor_',num2str(tz_factor),'_c_',num2str(c),'.mat']);
 saveas(gcf,['w_',num2str(w),'_beta_',num2str(beta),'_N_',num2str(N),'_n_proj_',num2str(n_proj),'_ii_',num2str(ii),'_lamda_',num2str(lamda),'_factor_',num2str(factor),'_tx_factor_',num2str(tx_factor),'_ty_factor_',num2str(ty_factor),'_tz_factor_',num2str(tz_factor),'_c_',num2str(c),'.fig']);
